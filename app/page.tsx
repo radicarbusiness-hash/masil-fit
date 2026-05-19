@@ -1,14 +1,56 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 
+type PreviewHints = {
+  widthBulge: boolean;
+  instepBulge: boolean;
+  heelWear: boolean;
+};
+
 const DISCOMFORT_OPTIONS = [
-  { value: 'width-tight', label: '발볼이 좁았어요' },
-  { value: 'instep-tight', label: '발등이 조였어요' },
-  { value: 'toe-tight', label: '앞코가 눌렸어요' },
-  { value: 'heel-slip', label: '뒤꿈치가 벗겨졌어요' },
-  { value: 'toe-long', label: '발가락 끝이 닿았어요' },
-  { value: 'overall-loose', label: '전체적으로 헐거웠어요' },
+  { value: 'width-tight', label: '발볼이 좁았어요', zones: ['width'] as const },
+  { value: 'instep-tight', label: '발등이 조였어요', zones: ['instep'] as const },
+  { value: 'toe-tight', label: '앞코가 눌렸어요', zones: ['toe'] as const },
+  { value: 'heel-slip', label: '뒤꿈치가 벗겨졌어요', zones: ['heel'] as const },
+  { value: 'toe-long', label: '발가락 끝이 닿았어요', zones: ['toe'] as const },
+  { value: 'overall-loose', label: '전체적으로 헐거웠어요', zones: ['general'] as const },
 ];
+
+function orderDiscomfortOptions(hints: PreviewHints | null) {
+  if (!hints || (!hints.widthBulge && !hints.heelWear && !hints.instepBulge)) {
+    return DISCOMFORT_OPTIONS;
+  }
+
+  const priority = (opt: (typeof DISCOMFORT_OPTIONS)[number]) => {
+    const tiers: number[] = [];
+    if (hints.widthBulge && opt.zones.includes('width')) tiers.push(0);
+    if (hints.heelWear && opt.zones.includes('heel')) tiers.push(hints.widthBulge ? 1 : 0);
+    if (hints.instepBulge && opt.zones.includes('instep')) {
+      tiers.push(hints.widthBulge && hints.heelWear ? 2 : hints.widthBulge || hints.heelWear ? 1 : 0);
+    }
+    return tiers.length ? Math.min(...tiers) : 10;
+  };
+
+  return [...DISCOMFORT_OPTIONS].sort((a, b) => priority(a) - priority(b));
+}
+
+function getStep2Insight(hints: PreviewHints | null) {
+  if (!hints) return null;
+  const parts: string[] = [];
+  if (hints.widthBulge) parts.push('발볼 팽창');
+  if (hints.heelWear) parts.push('뒤꿈치 마모');
+  if (hints.instepBulge) parts.push('발등 팽창');
+  if (parts.length === 0) return null;
+  const focus =
+    hints.widthBulge && hints.heelWear
+      ? '발볼·뒤꿈치 관련 질문을 먼저'
+      : hints.widthBulge
+        ? '발볼 관련 질문을 먼저'
+        : hints.heelWear
+          ? '뒤꿈치 관련 질문을 먼저'
+          : '발등 관련 질문을 먼저';
+  return `사진에서 ${parts.join(', ')}이 감지됐어요. ${focus} 드릴게요.`;
+}
 
 export default function Home() {
   const [step, setStep] = useState(1);
@@ -31,6 +73,9 @@ export default function Home() {
   const [analysisLog, setAnalysisLog] = useState<{message: string, progress: number, marker?: {zone: string, label: string, type: string} | null, marker2?: {zone: string, label: string, type: string} | null}[]>([]);
   const [currentProgress, setCurrentProgress] = useState(0);
   const [visionResult, setVisionResult] = useState<any>(null);
+  const [previewHints, setPreviewHints] = useState<PreviewHints | null>(null);
+  const [previewInsight, setPreviewInsight] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [scanPosition, setScanPosition] = useState(0);
   const [scanMarkers, setScanMarkers] = useState<{x: number, y: number, label: string, type: string}[]>([]);
   const imageSlots = [
@@ -48,6 +93,50 @@ export default function Home() {
 
   const toggleDiscomfort = (val: string) => {
     setDiscomforts(prev => prev.includes(val) ? prev.filter(d => d !== val) : [...prev, val]);
+  };
+
+  const hasAnyImage = () => Object.values(images).some(Boolean);
+
+  const goToStep2 = async () => {
+    if (!hasAnyImage()) {
+      setPreviewHints(null);
+      setPreviewInsight(null);
+      setStep(2);
+      return;
+    }
+
+    setPreviewLoading(true);
+    setPreviewHints(null);
+    setPreviewInsight(null);
+
+    try {
+      const formData = new FormData();
+      Object.entries(images).forEach(([key, file]) => {
+        if (file) formData.append(key, file);
+      });
+      const res = await fetch('/api/preview', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.hints) setPreviewHints(data.hints);
+      if (data.detectedShoe && data.detectedShoe !== 'undefined undefined') {
+        setDetectedShoe(data.detectedShoe);
+      }
+      setPreviewInsight(data.insight || getStep2Insight(data.hints));
+    } catch {
+      setPreviewHints(null);
+      setPreviewInsight(null);
+    } finally {
+      setPreviewLoading(false);
+      setStep(2);
+    }
+  };
+
+  const orderedDiscomfortOptions = orderDiscomfortOptions(previewHints);
+  const isPriorityOption = (value: string) => {
+    if (!previewHints) return false;
+    if (previewHints.widthBulge && value === 'width-tight') return true;
+    if (previewHints.heelWear && value === 'heel-slip') return true;
+    if (previewHints.instepBulge && value === 'instep-tight') return true;
+    return false;
   };
 
   const handleSlotImage = (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -272,7 +361,19 @@ export default function Home() {
             </div>
           </div>
 
-          <button onClick={() => setStep(2)} style={{ width: '100%', height: 54, background: '#fff', color: '#000', border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>다음 →</button>
+          <button
+            onClick={goToStep2}
+            disabled={previewLoading}
+            style={{
+              width: '100%', height: 54,
+              background: previewLoading ? '#333' : '#fff',
+              color: previewLoading ? '#666' : '#000',
+              border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 600,
+              cursor: previewLoading ? 'wait' : 'pointer',
+            }}
+          >
+            {previewLoading ? '사진 분석 중...' : '다음 →'}
+          </button>
         </div>
       )}
 
@@ -282,11 +383,33 @@ export default function Home() {
           <div style={{ fontSize: 24, fontWeight: 700, color: '#fff', marginBottom: 6, lineHeight: 1.3 }}>신던 신발에서<br/>불편했던 곳이 있나요?</div>
           <div style={{ fontSize: 13, color: '#555', marginBottom: 28 }}>복수 선택 가능합니다</div>
 
+          {previewInsight && (
+            <div style={{ background: '#0d1f17', border: '1px solid #1a7a5c', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 12, color: '#1a7a5c', lineHeight: 1.5 }}>
+              {previewInsight}
+            </div>
+          )}
+
           <div style={{ background: '#141414', border: '1px solid #222', borderRadius: 14, padding: 20, marginBottom: 28 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {DISCOMFORT_OPTIONS.map(opt => (
-                <button key={opt.value} onClick={() => toggleDiscomfort(opt.value)} style={{ padding: '9px 14px', borderRadius: 24, border: `1px solid ${discomforts.includes(opt.value)?'#b03030':'#2a2a2a'}`, background: discomforts.includes(opt.value)?'#2a1010':'#1a1a1a', color: discomforts.includes(opt.value)?'#ff6b6b':'#666', cursor: 'pointer', fontSize: 13, transition: 'all 0.15s' }}>{opt.label}</button>
-              ))}
+              {orderedDiscomfortOptions.map(opt => {
+                const priority = isPriorityOption(opt.value);
+                const selected = discomforts.includes(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    onClick={() => toggleDiscomfort(opt.value)}
+                    style={{
+                      padding: '9px 14px', borderRadius: 24,
+                      border: `1px solid ${selected ? '#b03030' : priority ? '#1a7a5c' : '#2a2a2a'}`,
+                      background: selected ? '#2a1010' : priority ? '#0d1f17' : '#1a1a1a',
+                      color: selected ? '#ff6b6b' : priority ? '#4ade80' : '#666',
+                      cursor: 'pointer', fontSize: 13, transition: 'all 0.15s',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
               <button onClick={() => setDiscomforts([])} style={{ padding: '9px 14px', borderRadius: 24, border: '1px solid #2a2a2a', background: '#1a1a1a', color: '#444', cursor: 'pointer', fontSize: 13 }}>불편 없었어요</button>
             </div>
           </div>
@@ -554,7 +677,7 @@ export default function Home() {
               }}>→</button>
             </div>
           </div>
-          <button onClick={() => { setStep(1); setResults(null); setImages({ full: null, side: null, outsole: null, heel: null }); setImagePreviews({ full: null, side: null, outsole: null, heel: null }); setDetectedShoe(null); setActiveImage('full'); setChatInput(''); setChatMessages([]); setChatLoading(false); setDiscomforts([]); setAnalysisLog([]); setCurrentProgress(0); }} style={{ width: '100%', height: 44, background: 'transparent', color: '#444', border: '1px solid #222', borderRadius: 14, fontSize: 14, cursor: 'pointer', marginTop: 8 }}>다시 분석하기</button>
+          <button onClick={() => { setStep(1); setResults(null); setImages({ full: null, side: null, outsole: null, heel: null }); setImagePreviews({ full: null, side: null, outsole: null, heel: null }); setDetectedShoe(null); setActiveImage('full'); setChatInput(''); setChatMessages([]); setChatLoading(false); setDiscomforts([]); setAnalysisLog([]); setCurrentProgress(0); setPreviewHints(null); setPreviewInsight(null); setVisionResult(null); }} style={{ width: '100%', height: 44, background: 'transparent', color: '#444', border: '1px solid #222', borderRadius: 14, fontSize: 14, cursor: 'pointer', marginTop: 8 }}>다시 분석하기</button>
         </div>
       )}
     </div>
