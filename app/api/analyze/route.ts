@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
   const size = parseInt(formData.get('size') as string || '265');
   const width = formData.get('width') as string || 'regular';
   const instep = formData.get('instep') as string || 'regular';
+  const selectedProduct = formData.get('selectedProduct') as string || '';
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
