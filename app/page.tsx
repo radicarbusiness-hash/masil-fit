@@ -54,6 +54,7 @@ function getStep2Insight(hints: PreviewHints | null) {
 
 export default function Home() {
   const [step, setStep] = useState(1);
+  const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
   const [size, setSize] = useState(265);
   const [width, setWidth] = useState('regular');
   const [instep, setInstep] = useState('regular');
@@ -164,6 +165,7 @@ export default function Home() {
     formData.append('size', String(size));
     formData.append('width', width);
     formData.append('instep', instep);
+    formData.append('selectedProduct', selectedProduct || '');
 
     try {
       const res = await fetch('/api/analyze', { method: 'POST', body: formData });
@@ -300,12 +302,27 @@ export default function Home() {
       {step === 1 && (
         <div style={{ padding: '28px 20px' }}>
           <div style={{ fontSize: 10, color: '#555', letterSpacing: '0.12em', marginBottom: 8 }}>STEP 1 / 3</div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: '#fff', marginBottom: 6, lineHeight: 1.3 }}>기본 발 정보를<br/>알려주세요</div>
-          <div style={{ fontSize: 13, color: '#555', marginBottom: 28 }}>신던 신발 사진을 올리면 AI가 마모 패턴을 직접 읽어요</div>
+          <div style={{ fontSize: 24, fontWeight: 700, color: '#fff', marginBottom: 6, lineHeight: 1.3 }}>어떤 신발을<br/>보세요?</div>
+          <div style={{ fontSize: 13, color: '#555', marginBottom: 28 }}>신발을 선택하고 발 정보를 입력해주세요</div>
 
           <div style={{ background: '#141414', border: '1px solid #222', borderRadius: 14, padding: 20, marginBottom: 14 }}>
-            <div style={{ fontSize: 11, color: '#555', marginBottom: 4 }}>신던 신발 사진 <span style={{ color: '#1a7a5c' }}>← AI가 브랜드·부위별로 분석해요</span></div>
-            <div style={{ fontSize: 11, color: '#333', marginBottom: 14 }}>1장 이상 올려주세요. 많을수록 정확해요.</div>
+            <div style={{ fontSize: 11, color: '#555', marginBottom: 8 }}>신발 선택 <span style={{ color: '#ff6b6b' }}>필수</span></div>
+            <select 
+              value={selectedProduct || ''} 
+              onChange={(e) => setSelectedProduct(e.target.value)}
+              style={{ width: '100%', padding: '11px 12px', borderRadius: 10, border: '1px solid #2a2a2a', background: '#1a1a1a', color: '#fff', fontSize: 13, cursor: 'pointer', fontFamily: 'sans-serif' }}
+            >
+              <option value="">신발을 선택하세요</option>
+              <option value="CLASSY I">CLASSY I</option>
+              <option value="CLASSY II">CLASSY II</option>
+              <option value="CLASSY III">CLASSY III</option>
+              <option value="QUITE">QUITE</option>
+            </select>
+          </div>
+
+          <div style={{ background: '#141414', border: '1px solid #222', borderRadius: 14, padding: 20, marginBottom: 14 }}>
+            <div style={{ fontSize: 11, color: '#555', marginBottom: 4 }}>신던 신발 사진 <span style={{ color: '#999' }}>선택사항</span></div>
+            <div style={{ fontSize: 11, color: '#333', marginBottom: 14 }}>있으면 AI가 마모 패턴을 직접 읽어요. 1장 이상 올려주세요.</div>
             
             {detectedShoe && detectedShoe !== 'undefined undefined' && (
               <div style={{ background: '#0d1f17', border: '1px solid #1a7a5c', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: '#1a7a5c' }}>
@@ -363,13 +380,13 @@ export default function Home() {
 
           <button
             onClick={goToStep2}
-            disabled={previewLoading}
+            disabled={!selectedProduct || previewLoading}
             style={{
               width: '100%', height: 54,
-              background: previewLoading ? '#333' : '#fff',
-              color: previewLoading ? '#666' : '#000',
+              background: (!selectedProduct || previewLoading) ? '#333' : '#fff',
+              color: (!selectedProduct || previewLoading) ? '#666' : '#000',
               border: 'none', borderRadius: 14, fontSize: 15, fontWeight: 600,
-              cursor: previewLoading ? 'wait' : 'pointer',
+              cursor: (!selectedProduct || previewLoading) ? 'not-allowed' : 'pointer',
             }}
           >
             {previewLoading ? '사진 분석 중...' : '다음 →'}
@@ -677,7 +694,7 @@ export default function Home() {
               }}>→</button>
             </div>
           </div>
-          <button onClick={() => { setStep(1); setResults(null); setImages({ full: null, side: null, outsole: null, heel: null }); setImagePreviews({ full: null, side: null, outsole: null, heel: null }); setDetectedShoe(null); setActiveImage('full'); setChatInput(''); setChatMessages([]); setChatLoading(false); setDiscomforts([]); setAnalysisLog([]); setCurrentProgress(0); setPreviewHints(null); setPreviewInsight(null); setVisionResult(null); }} style={{ width: '100%', height: 44, background: 'transparent', color: '#444', border: '1px solid #222', borderRadius: 14, fontSize: 14, cursor: 'pointer', marginTop: 8 }}>다시 분석하기</button>
+          <button onClick={() => { setStep(1); setSelectedProduct(null); setResults(null); setImages({ full: null, side: null, outsole: null, heel: null }); setImagePreviews({ full: null, side: null, outsole: null, heel: null }); setDetectedShoe(null); setActiveImage('full'); setChatInput(''); setChatMessages([]); setChatLoading(false); setDiscomforts([]); setAnalysisLog([]); setCurrentProgress(0); setPreviewHints(null); setPreviewInsight(null); setVisionResult(null); }} style={{ width: '100%', height: 44, background: 'transparent', color: '#444', border: '1px solid #222', borderRadius: 14, fontSize: 14, cursor: 'pointer', marginTop: 8 }}>다시 분석하기</button>
         </div>
       )}
     </div>
