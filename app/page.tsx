@@ -7,13 +7,19 @@ type PreviewHints = {
   heelWear: boolean;
 };
 
-const DISCOMFORT_OPTIONS = [
-  { value: 'width-tight', label: '발볼이 좁았어요', zones: ['width'] as const },
-  { value: 'instep-tight', label: '발등이 조였어요', zones: ['instep'] as const },
-  { value: 'toe-tight', label: '앞코가 눌렸어요', zones: ['toe'] as const },
-  { value: 'heel-slip', label: '뒤꿈치가 벗겨졌어요', zones: ['heel'] as const },
-  { value: 'toe-long', label: '발가락 끝이 닿았어요', zones: ['toe'] as const },
-  { value: 'overall-loose', label: '전체적으로 헐거웠어요', zones: ['general'] as const },
+type DiscomfortOption = {
+  value: string;
+  label: string;
+  zones: string[];
+};
+
+const DISCOMFORT_OPTIONS: DiscomfortOption[] = [
+  { value: 'width-tight', label: '발볼이 좁았어요', zones: ['width'] },
+  { value: 'instep-tight', label: '발등이 조였어요', zones: ['instep'] },
+  { value: 'toe-tight', label: '앞코가 눌렸어요', zones: ['toe'] },
+  { value: 'heel-slip', label: '뒤꿈치가 벗겨졌어요', zones: ['heel'] },
+  { value: 'toe-long', label: '발가락 끝이 닿았어요', zones: ['toe'] },
+  { value: 'overall-loose', label: '전체적으로 헐거웠어요', zones: ['general'] },
 ];
 
 function orderDiscomfortOptions(hints: PreviewHints | null) {
